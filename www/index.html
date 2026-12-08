@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#100d20"><title>Soul Eater - Meister Chronicles</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100d20;color:#f6efff;font-family:system-ui,Arial}header{padding:16px;text-align:center;background:#1b1429;border-bottom:1px solid #79549a}h1{margin:0;color:#e1baff;letter-spacing:3px;font-size:22px}.sub{font-size:11px;color:#c5b6d4;letter-spacing:2px}.wrap{max-width:760px;margin:auto;padding:12px}.panel{background:#1b1729;border:1px solid #59416f;border-radius:12px;padding:12px;margin:10px 0}.tabs,.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}button{background:#302541;color:white;border:1px solid #8462a1;border-radius:9px;padding:11px 8px;font-weight:800}button:disabled{opacity:.35}button.sel{background:#68428b}small,.muted{color:#c7b8d5;font-size:12px}.row{display:flex;justify-content:space-between;align-items:center}.stage{background:#090817;border-radius:10px;overflow:hidden;border:1px solid #76578e}canvas{width:100%;display:block;touch-action:none}.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}.bar{height:10px;background:#40354c;border-radius:9px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#bf65e8}.hp{display:flex;gap:8px;align-items:center;margin:7px 0}.hidden{display:none}.chapter{width:100%;text-align:left;margin:4px 0}.notice{text-align:center;color:#e2c7ff;min-height:24px;font-size:13px;padding:8px}
+</style></head>
+<body>
+<header><h1>SOUL EATER</h1><div class="sub">THE WEAPON MEISTER CHRONICLES</div></header>
+<div class="wrap">
+<div class="panel row"><b>ALMAS: <span id="souls">0</span></b><span class="muted">Dificuldade: NIGHTMARE</span></div>
+<div class="panel tabs"><button id="storyTab" class="sel">📖 HISTÓRIA</button><button id="trainTab">⚔️ TREINO LIVRE</button></div>
+<section id="story">
+<div class="panel"><b>CAPÍTULOS</b><div id="chapters"></div></div>
+</section>
+<section id="training" class="panel hidden"><b>CAMPO DE TREINAMENTO</b><p class="muted">Treine contra um boneco sem limite de tempo e sem perder vida.</p><button id="enterTraining">ENTRAR NO TREINO</button></section>
+<div class="panel"><b>PERSONAGENS</b><div id="characters" class="grid" style="margin-top:8px"></div><hr style="border-color:#59416f;margin:14px 0"><b>ARMAS</b><div id="weapons" class="grid" style="margin-top:8px"></div><p class="muted" id="selectionInfo"></p></div>
+<div class="panel">
+<div class="row"><b id="battleTitle">ARENA DE BATALHA</b><small id="modeLabel">HISTÓRIA</small></div>
+<div class="hp"><small>VOCÊ</small><div class="bar"><i id="php" style="width:100%;background:#39c7db"></i></div><small id="pnum">100</small></div>
+<div class="hp"><small>CPU</small><div class="bar"><i id="ehp" style="width:100%"></i></div><small id="enum">90</small></div>
+<div class="stage"><canvas id="game" width="640" height="300"></canvas></div>
+<div id="message" class="notice">Escolha um capítulo e comece a batalha.</div>
+<div class="controls"><button data-key="left">◀<small>ESQ.</small></button><button data-key="right">▶<small>DIR.</small></button><button data-key="jump">⬆<small>PULAR</small></button><button data-key="block">🛡<small>DEFESA</small></button></div>
+<div class="actions"><button data-key="punch">👊 SOCO</button><button data-key="kick">🦶 CHUTE</button><button data-key="special">☄ ESPECIAL</button></div>
+<div class="grid" style="margin-top:8px"><button id="start">COMEÇAR BATALHA</button><button id="restart">↻ REINICIAR</button></div>
+<p class="muted">Teclado: A/D mover · W pular · S defender · J soco · K chute · L especial</p>
+</div>
+<div class="panel"><b>INVENTÁRIO</b><p class="muted" id="inventory"></p><button id="resetSave">APAGAR PROGRESSO</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+const chars=[['Maka Albarn','Meister equilibrada',0,100,12],['Soul Evans','Velocidade e combos',1,95,15],['Black☆Star','Ataque e velocidade',2,110,17],['Tsubaki','Versatilidade',3,105,14],['Death the Kid','Precisão e distância',4,100,16],['Crona','Poder sombrio',5,120,20]];
+const arms=[['Foice Demoníaca',0,1.15],['Tsubaki',1,1.25],['Pistolas Liz e Patty',2,1.3],['Lâmina Sombria',3,1.4],['Ragnarok',4,1.55]];
+const chapters=[['O início na Death Weapon Meister Academy','Estudante rebelde',90],['A alma perdida','Caçador de almas',110],['A sombra de Shibusen','Assassino sombrio',130],['O confronto das armas','Mestre das armas',150],['O despertar de Crona','Crona',175],['A batalha final','Kishin',210]];
+let unlocked=+(localStorage.seUnlocked||0),armUnlocked=+(localStorage.seArms||0),souls=+(localStorage.seSouls||0),ci=0,wi=0,chapter=0,training=false,active=false,over=false,keys={},p,e,energy=0,time=90,last=0,particles=[];
+function save(){localStorage.seUnlocked=unlocked;localStorage.seArms=armUnlocked;localStorage.seSouls=souls}
+function render(){
+$('souls').textContent=souls;$('chapters').innerHTML='';
+chapters.forEach((c,i)=>{let b=document.createElement('button');b.className='chapter '+(i===chapter?'sel':'');b.disabled=i>unlocked;b.innerHTML=(i<=unlocked?'◈ ':'🔒 ')+(i+1)+'. '+c[0]+'<br><small>'+(i<=unlocked?c[1]:'Conclua o capítulo anterior')+'</small>';b.onclick=()=>{chapter=i;setup();$('message').textContent='Capítulo '+(i+1)+' selecionado.';render()};$('chapters').append(b)});
+$('characters').innerHTML='';chars.forEach((c,i)=>{let b=document.createElement('button');b.disabled=i>unlocked;b.className=ci===i?'sel':'';b.textContent=(i<=unlocked?'✓ ':'🔒 ')+c[0];b.onclick=()=>{ci=i;render()};$('characters').append(b)});
+$('weapons').innerHTML='';arms.forEach((a,i)=>{let b=document.createElement('button');b.disabled=i>armUnlocked;b.className=wi===i?'sel':'';b.textContent=(i<=armUnlocked?'⚔ ':'🔒 ')+a[0];b.onclick=()=>{wi=i;render()};$('weapons').append(b)});
+$('selectionInfo').textContent=chars[ci][1]+' · '+arms[wi][0]+' · Poder '+Math.round(chars[ci][4]*arms[wi][2]);
+$('inventory').textContent='Personagens: '+chars.filter((c,i)=>i<=unlocked).map(c=>c[0]).join(', ')+'. Armas: '+arms.filter((a,i)=>i<=armUnlocked).map(a=>a[0]).join(', ')+'.';
+}
+function fighter(x,boss){return{x,y:238,v:0,hp:boss?chapters[chapter][2]:100,max:boss?chapters[chapter][2]:100,face:boss?-1:1,boss,attack:0,cool:0,guard:false,stun:0,jump:false}}
+function setup(){p=fighter(145,false);p.hp=p.max=chars[ci][3];e=fighter(495,true);if(training)e.hp=e.max=99999;energy=0;time=90;active=false;over=false;keys={};$('battleTitle').textContent=training?'CAMPO DE TREINO':'BATALHA: CAPÍTULO '+(chapter+1);$('modeLabel').textContent=training?'TREINO':'HISTÓRIA';$('message').textContent='Pronto para lutar!';$('php').style.width='100%';$('ehp').style.width='100%';$('pnum').textContent=p.hp;$('enum').textContent=e.hp;draw()}
+function start(){if(active)return;if(over)setup();active=true;over=false;last=performance.now();$('message').textContent='BATALHA!';requestAnimationFrame(loop)}
+function finish(msg,win){active=false;over=true;$('message').textContent=msg;if(win&&!training){let reward=100+chapter*50;souls+=reward;if(chapter===unlocked&&unlocked<6)unlocked++;armUnlocked=Math.min(4,Math.max(armUnlocked,Math.floor(unlocked/2)));save();render();$('message').textContent=msg+' +'+reward+' almas! Novos itens desbloqueados.'}}
+function attack(a,k){if(a.cool>0||a.stun>0)return;if(k==='special'&&(a!==p||energy<100))return;if(k==='special')energy=0;a.kind=k;a.attack=k==='special'?25:k==='kick'?15:10;a.cool=k==='special'?.9:k==='kick'?.5:.3}
+function impact(a,z){if(a.attack<=0||Math.abs(a.x-z.x)>(a.kind==='special'?150:80)||Math.abs(a.y-z.y)>80)return;let dmg=a.kind==='special'?36:a.kind==='kick'?17:11;if(a===p)dmg*=chars[ci][4]/12*arms[wi][2];if(z.guard)dmg*=.15;if(!training||a!==p)z.hp=Math.max(0,z.hp-dmg);z.stun=.18;a.attack=0;particles.push({x:z.x,y:z.y-45,l:0.3})}
+function update(dt){for(let a of [p,e]){a.cool=Math.max(0,a.cool-dt);a.stun=Math.max(0,a.stun-dt);a.attack=Math.max(0,a.attack-dt*35);a.v+=1100*dt;a.y+=a.v*dt;if(a.y>238){a.y=238;a.v=0;a.jump=false}}
+let dx=(keys.left?-1:0)+(keys.right?1:0);if(p.stun<=0){p.x=Math.max(25,Math.min(615,p.x+dx*235*dt));p.guard=!!keys.block;if(keys.jump&&!p.jump){p.v=-460;p.jump=true}if(keys.punch)attack(p,'punch');if(keys.kick)attack(p,'kick');if(keys.special)attack(p,'special')}
+p.face=e.x>p.x?1:-1;e.face=p.x>e.x?1:-1;let dist=Math.abs(p.x-e.x);
+if(e.stun<=0&&!training){if(dist>75)e.x+=e.face*(155+chapter*12)*dt;else{if(Math.random()<dt*(1.8+chapter*.2))attack(e,Math.random()<.6?'kick':'punch');e.guard=Math.random()<.2}}
+if(training){e.x=490;e.guard=false}impact(p,e);impact(e,p);
+$('php').style.width=p.hp/p.max*100+'%';$('ehp').style.width=training?'100%':e.hp/e.max*100+'%';$('pnum').textContent=Math.ceil(p.hp);$('enum').textContent=training?'∞':Math.ceil(e.hp);
+if(training)return;time-=dt;if(p.hp<=0)finish('DERROTA! Tente novamente.',false);else if(e.hp<=0)finish('VITÓRIA!',true);else if(time<=0)finish('TEMPO ESGOTADO!',false)}
+function draw(){ctx.fillStyle='#100d20';ctx.fillRect(0,0,640,300);for(let x=0;x<640;x+=80){ctx.fillStyle='#261b39';ctx.fillRect(x,140,48,100);ctx.fillStyle='#73527e';ctx.fillRect(x+19,170,8,32)}
+ctx.fillStyle='#e8dda9';ctx.beginPath();ctx.arc(520,65,39,0,7);ctx.fill();ctx.fillStyle='#20152a';ctx.beginPath();ctx.arc(520,65,33,0,7);ctx.fill();ctx.fillStyle='#30203d';ctx.fillRect(0,242,640,58);ctx.fillStyle='#9874a5';ctx.fillRect(0,242,640,3);
+function person(a,hero){ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);let col=hero?'#43bdca':'#bd386e';ctx.fillStyle=col;ctx.fillRect(-12,-55,24,35);ctx.fillStyle='#e9cfba';ctx.beginPath();ctx.arc(0,-66,12,0,7);ctx.fill();ctx.fillStyle='#292039';ctx.fillRect(-12,-78,24,9);ctx.strokeStyle=col;ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-8,-50);ctx.lineTo(-14,-28);ctx.moveTo(8,-50);ctx.lineTo(a.attack>0?35:14,-34);ctx.stroke();ctx.strokeStyle='#d9cbe1';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-7,-20);ctx.lineTo(-12,-2);ctx.moveTo(7,-20);ctx.lineTo(12,-2);ctx.stroke();ctx.strokeStyle='#e8d9ee';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(22,-37);ctx.lineTo(42,-85);ctx.stroke();ctx.fillStyle='#e8d7ef';ctx.beginPath();ctx.arc(43,-87,12,0,7);ctx.fill();if(a.attack>0){ctx.strokeStyle=a.kind==='special'?'#e58bff':'#fff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(34,-38,29,-1.1,1.1);ctx.stroke()}if(a.guard){ctx.strokeStyle='#a88aff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-45,29,-1.4,1.4);ctx.stroke()}ctx.restore()}
+person(p,true);person(e,false);if(training){ctx.fillStyle='white';ctx.font='bold 12px system-ui';ctx.fillText('TRAINING DUMMY',425,190)}}
+function loop(now){if(!active)return;let dt=Math.min((now-last)/1000,.03);last=now;update(dt);draw();if(active)requestAnimationFrame(loop)}
+let map={a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right',w:'jump',ArrowUp:'jump',s:'block',j:'punch',k:'kick',l:'special'};
+window.addEventListener('keydown',ev=>{if(map[ev.key]){keys[map[ev.key]]=true;ev.preventDefault()}});window.addEventListener('keyup',ev=>{if(map[ev.key])keys[map[ev.key]]=false});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',ev=>{ev.preventDefault();keys[k]=true;b.setPointerCapture(ev.pointerId)});let off=()=>keys[k]=false;b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
+$('storyTab').onclick=()=>{$('story').classList.remove('hidden');$('training').classList.add('hidden');$('storyTab').classList.add('sel');$('trainTab').classList.remove('sel');training=false;setup()};
+$('trainTab').onclick=()=>{$('story').classList.add('hidden');$('training').classList.remove('hidden');$('trainTab').classList.add('sel');$('storyTab').classList.remove('sel')};
+$('enterTraining').onclick=()=>{training=true;setup();start()};$('start').onclick=()=>{training=false;setup();start()};$('restart').onclick=()=>{setup();start()};
+$('resetSave').onclick=()=>{if(confirm('Apagar todo o progresso salvo?')){unlocked=0;armUnlocked=0;souls=0;save();ci=0;wi=0;render();setup()}};
+render();setup();
+</script></body></html>
