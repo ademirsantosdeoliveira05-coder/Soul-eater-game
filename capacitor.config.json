@@ -1,0 +1,6 @@
+{
+  "appId": "com.souleater.meisterchronicles",
+  "appName": "Soul Eater Meister",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
